@@ -1,0 +1,29 @@
+# Mantiene activo el proyecto gratuito de Supabase (se pausa tras 7 días sin uso).
+# Hace una consulta mínima a la API REST dos veces por semana.
+name: Mantener Supabase activo
+
+on:
+  schedule:
+    - cron: "0 12 * * 1,4"   # lunes y jueves, 12:00 UTC (9:00 en Argentina)
+  workflow_dispatch:          # botón "Run workflow" para probarlo a mano
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar la base
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "Faltan los secrets SUPABASE_URL o SUPABASE_ANON_KEY"; exit 1
+          fi
+          status=$(curl -s -o respuesta.txt -w "%{http_code}" \
+            "${SUPABASE_URL%/}/rest/v1/edificios?select=id&limit=1" \
+            -H "apikey: $SUPABASE_ANON_KEY")
+          echo "Respuesta HTTP: $status"
+          cat respuesta.txt; echo
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "El ping falló"; exit 1
+          fi
